@@ -29,27 +29,47 @@ jobs:
 
       - name: Generate Keystore
         run: |
-          keytool -genkeypair -v -keystore android.keystore -alias android -keyalg RSA -keysize 2048 -validity 10000 \
-            -storepass android -keypass android \
-            -dname "CN=Store Ops, OU=Dev, O=StoreOps, L=City, S=State, C=SA"
+          keytool -genkeypair -v \
+            -keystore ./android.keystore \
+            -alias android \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass android \
+            -keypass android \
+            -dname "CN=Store Ops, OU=Dev, O=StoreOps, L=Riyadh, S=Riyadh, C=SA"
 
-      - name: Build TWA
+      - name: Initialize TWA Project
         run: |
-          bubblewrap update --skipVersionUpgrade || true
-          bubblewrap build --skipPwaValidation --skipSigning
+          # نحاول نعمل init باستخدام الملف المحلي
+          bubblewrap init --manifest=./twa-manifest.json --directory=./twa-app --skipPwaValidation || true
+        continue-on-error: true
+
+      - name: Build APK
+        working-directory: ./twa-app
+        run: |
+          if [ -f "twa-manifest.json" ]; then
+            bubblewrap build --skipPwaValidation --skipSigning
+          else
+            echo "Project not initialized properly"
+            ls -la
+          fi
         env:
           BUBBLEWRAP_KEYSTORE_PASSWORD: android
           BUBBLEWRAP_KEY_PASSWORD: android
         continue-on-error: true
 
-      - name: List files
-        run: find . -name "*.apk" -o -name "*.aab" | head -20 || true
+      - name: Search for APK
+        run: |
+          echo "=== Searching for APK files ==="
+          find . -name "*.apk" -o -name "*.aab" 2>/dev/null | head -30
+          ls -la twa-app/ 2>/dev/null || true
 
-      - name: Upload APK
+      - name: Upload Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: store-ops-apk
           path: |
             **/*.apk
             **/*.aab
+            twa-app/**/*.apk
+            twa-app/**/*.aab
           if-no-files-found: warn
