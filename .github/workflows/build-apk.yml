@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Set up Node.js
@@ -18,7 +18,7 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Set up JDK
+      - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           java-version: '17'
@@ -27,10 +27,23 @@ jobs:
       - name: Install Bubblewrap
         run: npm install -g @bubblewrap/cli
 
-      - name: Generate and Build APK
+      - name: Generate Keystore
         run: |
-          bubblewrap build --skipPwaValidation
+          keytool -genkeypair -v -keystore android.keystore -alias android -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass android -keypass android \
+            -dname "CN=Store Ops, OU=Dev, O=StoreOps, L=City, S=State, C=SA"
+
+      - name: Build TWA
+        run: |
+          bubblewrap update --skipVersionUpgrade || true
+          bubblewrap build --skipPwaValidation --skipSigning
+        env:
+          BUBBLEWRAP_KEYSTORE_PASSWORD: android
+          BUBBLEWRAP_KEY_PASSWORD: android
         continue-on-error: true
+
+      - name: List files
+        run: find . -name "*.apk" -o -name "*.aab" | head -20 || true
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
